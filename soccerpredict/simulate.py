@@ -51,6 +51,8 @@ class SimResults:
     _stage_membership: dict[str, np.ndarray]     # stage -> bool (n_teams, nr_runs)
     _goals_for: np.ndarray                        # (n_teams, nr_runs)
     _goals_against: np.ndarray                    # (n_teams, nr_runs)
+    _group_scores_run: dict                       # (t1, t2) -> (g1, g2) int8 arrays, per run
+    _group_order_run: dict                        # group -> (nr_runs, 4) global team idx by finish pos
     aggregates: dict[str, float]
     spec: T.TournamentSpec
 
@@ -159,6 +161,8 @@ def simulate(spec: T.TournamentSpec, nr_runs: int = 100_000, seed: int = 0,
     group_goal_total = np.zeros(n, dtype=np.int64)
     group_nil_nil = np.zeros(n, dtype=np.int64)
     group_goals_for = np.zeros((n_teams, n), dtype=np.int32)  # group stage only
+    group_scores_run: dict = {}    # (t1, t2) -> (g1, g2) realized scoreline per run
+    group_order_run: dict = {}     # group -> (n, 4) global team idx by finishing position
 
     for gi, g in enumerate(T.GROUP_LABELS):
         members = spec.groups[g]
@@ -175,6 +179,7 @@ def simulate(spec: T.TournamentSpec, nr_runs: int = 100_000, seed: int = 0,
                 s2 = np.full(n, obs[1], dtype=np.int64)
             else:
                 s1, s2 = sample_one_pair(idx[t1], idx[t2], net, n)
+            group_scores_run[(t1, t2)] = (s1.astype(np.int8), s2.astype(np.int8))
             l1, l2 = local[t1], local[t2]
             gf_loc[:, l1] += s1
             ga_loc[:, l1] += s2
@@ -202,6 +207,7 @@ def simulate(spec: T.TournamentSpec, nr_runs: int = 100_000, seed: int = 0,
             pc[lt] = np.bincount(ranks[:, lt], minlength=4)
         position_counts[g] = pc
 
+        group_order_run[g] = gidx[order].astype(np.int16)  # (n, 4): col p = team at finish pos p
         winners[g] = gidx[order[:, 0]]
         runners[g] = gidx[order[:, 1]]
         third_team[:, gi] = gidx[order[:, 2]]
@@ -303,6 +309,8 @@ def simulate(spec: T.TournamentSpec, nr_runs: int = 100_000, seed: int = 0,
         _stage_membership=stage_membership,
         _goals_for=goals_for,
         _goals_against=goals_against,
+        _group_scores_run=group_scores_run,
+        _group_order_run=group_order_run,
         aggregates=aggregates,
         spec=spec,
     )
