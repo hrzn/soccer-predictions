@@ -32,7 +32,8 @@ One self-consistent scoreline distribution yields everything the sheet needs:
 | `simulate.py`  | vectorized Monte-Carlo of the whole tournament |
 | `optimize.py`  | expectation-maximizing pickers (top-k, Hungarian standings, exact score) |
 | `data.py`      | fetch + dated-snapshot cache of Elo ratings from eloratings.net |
-| `report.py`    | assemble + print/plot the recommended picks |
+| `report.py`    | assemble + print/plot the EV-max picks |
+| `compete.py`   | opponent-aware ("beat the field") picks that maximize P(finishing 1st) |
 | `wc2026.py`    | the 2026 World Cup encoded from the official FIFA draw |
 
 ## Why the picks can look "inconsistent"
@@ -41,6 +42,37 @@ The betting rules make every block of the sheet **independent** (you may put a
 team in the final that you eliminated in the quarters, etc.). Expected points is
 therefore the sum of each block's expectation, and each block is maximized on its
 own — so the EV-max sheet is deliberately not internally consistent.
+
+## Two objectives: maximize points, or maximize *winning*
+
+The pool pays **70 / 20 / 10** to the top three players, so what matters is your
+**rank**, not your raw score. `soccerpredict.compete` therefore offers a second
+objective alongside the EV-max sheet:
+
+- **`report` (EV-max):** maximize expected points. Optimal in isolation.
+- **`compete` (beat-the-field):** maximize the **probability of finishing 1st**
+  against a field of `N` rival players.
+
+Both run from the same per-run simulation and the two notebook sections sit side
+by side, so you can compare them by flipping `N_RIVALS` / `FIELD_BLEND`.
+
+**Opponent model.** Each rival fills their *entire* sheet from one randomly
+imagined tournament (a simulation run) — coherent across every block and matched
+to the true outcome distribution (probability-matching). A `blend` knob tunes the
+field's *sharpness*: `blend → 0` makes rivals pile onto the EV-max favorites (a
+sharp, mutually-agreeing field), `blend = 1` is a diffuse field of varied scenarios.
+
+**The takeaway.** Contrarian ("wild") picks only pay off against a field that is
+*concentrated on the favorites* — there the rivals tie each other on the chalk
+outcomes, so you must differentiate to get ahead. The optimum stays close to
+EV-max for a small field and drifts to lower-probability / higher-payoff picks as
+`N` grows. It is computed over **all** blocks (group scorelines and standings
+included — the 72-match group block is the single largest scoring component).
+
+> The sheet is locked in before kick-off, so this analysis uses the
+> **pre-tournament prior** (no observed results pinned). The `observed` results in
+> the notebook only update the conditional probabilities of the remaining phases;
+> they cannot change picks you have already submitted.
 
 ## Launch
 
